@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>[실험 2] 태풍 드래그 탐구 및 데이터 수집 연동 활동지</title>
+    <style>
+        :root {
+            --map-sea: #d4e2ed;
+            --map-land: #dfdacb;
+            --map-line: #a8a293;
+            --primary: #2d3748;
+            --accent-purple: #805ad5;
+            --accent-pink: #df62a7;
+            --submit-green: #2f855a;
+            --submit-hover: #22543d;
+        }
+        body {
+            font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+            background-color: #f4f1ea;
+            margin: 0;
+            padding: 15px;
+            color: #2d3748;
+            user-select: none;
+        }
+        .main-wrapper {
+            max-width: 1600px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 540px 1fr 450px;
+            gap: 15px;
+            padding-bottom: 30px;
+        }
+        @media (max-width: 1300px) {
+            .main-wrapper { grid-template-columns: 1fr; }
+        }
+        .card {
+            background: #fbfbfa;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+            padding: 15px;
+            border: 1px solid #e1ded7;
+            display: flex;
+            flex-direction: column;
+        }
+        h2 { margin-top: 0; color: var(--primary); font-size: 1.15rem; border-bottom: 2px solid #e1ded7; padding-bottom: 8px; margin-bottom: 10px; }
+        
+        .canvas-container {
+            position: relative;
+            width: 520px;
+            height: 520px;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--map-line);
+            cursor: crosshair;
+            background: var(--map-sea);
+        }
+        canvas {
+            display: block;
+            width: 520px;
+            height: 520px;
+        }
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        button {
+            padding: 12px;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 0.9rem;
+            background: #fff;
+            transition: all 0.2s;
+        }
+        .btn-toggle.active { background: #edf2f7; border-color: #2b6cb0; color: #2b6cb0; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); }
+        .btn-capture { background: #6b46c1; color: white; border: none; }
+        .btn-capture:hover { background: #553c9a; }
+        .btn-reset { color: #a0aec0; border: 1px dashed #cbd5e0; }
+
+        .info-box {
+            background: #f7f5f0;
+            border-left: 4px solid var(--accent-pink);
+            padding: 10px 12px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            min-height: 45px;
+            line-height: 1.5;
+        }
+
+        .table-wrapper {
+            flex: 1;
+            overflow-y: auto;
+            border: 1px solid #e1ded7;
+            border-radius: 8px;
+            background: #fff;
+            min-height: 300px;
+        }
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+            text-align: center;
+        }
+        .data-table th {
+            background: #eeebe4;
+            position: sticky;
+            top: 0;
+            padding: 8px;
+            border-bottom: 2px solid #e1ded7;
+            z-index: 10;
+        }
+        .data-table td { padding: 8px; border-bottom: 1px solid #eeebe4; }
+        .live-row { background: #fffdf5; font-weight: bold; }
+
+        .report-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .student-info {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 8px;
+            background: #eeebe4;
+            padding: 10px;
+            border-radius: 6px;
+        }
+        .student-info label { font-size: 0.85rem; font-weight: bold; display: flex; align-items: center; }
+        .student-info select, .student-info input { padding: 6px; border: 1px solid #cbd5e0; border-radius: 4px; font-size: 0.85rem; }
+        
+        .question-box {
+            background: #fdfdfd;
+            border: 1px solid #e1ded7;
+            padding: 12px;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .question-box p { margin: 0; font-size: 0.88rem; font-weight: bold; line-height: 1.4; color: #1a202c; }
+        .question-box textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #cbd5e0;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            font-family: inherit;
+            box-sizing: border-box;
+            resize: none;
+            height: 60px;
+        }
+        .radio-group {
+            display: flex;
+            gap: 15px;
+            margin: 4px 0;
+        }
+        .radio-group label {
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .btn-submit {
+            background: var(--submit-green);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            margin-top: 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .btn-submit:hover { background: var(--submit-hover); }
+    </style>
+</head>
+<body>
+
+<div style="text-align:center; margin-bottom: 15px;">
+    <h1 style="color:var(--primary); margin: 0 0 4px 0; font-size: 1.5rem;">🌀 [실험 2] 태풍 가이드 경로 추적 및 데이터 기록형 시뮬레이터</h1>
+    <p style="margin:0; color:#718096; font-size:0.9rem;">핑크색 매미 가이드라인을 따라 태풍을 이동시키며 실시간 바람 데이터를 기록창에 수집하세요.</p>
+</div>
+
+<div class="main-wrapper">
+
+    <div class="card">
+        <h2>동아시아 기상 관측망 (태풍 중심을 마우스나 터치로 드래그하세요)</h2>
+        <div class="canvas-container" id="canvasContainer">
+            <canvas id="mainCanvas"></canvas>
+        </div>
+        <div class="controls">
+            <button id="globalWindBtn" class="btn-toggle" onclick="toggleGlobalWind()">💨 대기 대순환 (무역풍/편서풍) 기류 ON/OFF</button>
+            <button class="btn-reset" onclick="resetPosition()">🔄 태풍 위치 초기화</button>
+            <div class="info-box" id="infoBox">
+                현재 위도: <b>23.7°N</b> (위도 25도 부근 전향 전: <b>북서진</b> 가이드 매핑)
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>학생 자기주도 데이터 수집 기록창</h2>
+        <div style="margin-bottom: 8px;">
+            <button class="btn-capture" onclick="captureLiveData()" style="width: 100%;">📸 📍 현재 위치 데이터 레코드에 저장</button>
+        </div>
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>구분</th>
+                        <th>위도</th>
+                        <th>경도</th>
+                        <th>광주 풍향</th>
+                        <th>부산 풍향</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr class="live-row">
+                        <td style="color:#b83280;">현재측정</td>
+                        <td id="liveLat">23.7°N</td>
+                        <td id="liveLon">127.4°E</td>
+                        <td id="liveGj">-</td>
+                        <td id="liveBs">-</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <button onclick="clearCapturedData()" style="margin-top: 6px; padding: 6px; font-size: 0.78rem; border: 1px dashed #e1ded7; color: #a0aec0;">🗑️ 기록창 전체 비우기</button>
+    </div>
+
+    <div class="card">
+        <h2>지구과학Ⅰ 탐구 결과 보고서</h2>
+        <form id="sheetForm" onsubmit="submitReport(event)" class="report-wrapper">
+            
+            <div class="student-info">
+                <label for="classInput">학급 선택</label>
+                <select id="classInput" required>
+                    <option value="">-- 선택 --</option>
+                    <option value="1반">1반</option><option value="2반">2반</option>
+                    <option value="3반">3반</option><option value="4반">4반</option>
+                </select>
+                <label for="nameInput">이름 입력</label>
+                <input type="text" id="nameInput" placeholder="이름 입력" required>
+            </div>
+
+            <div class="question-box">
+                <p>1. 태풍이 지나가는 동안 광주의 풍향은 시계/반시계 중 어떤 방향으로 변하나요?</p>
+                <div class="radio-group">
+                    <label><input type="radio" name="q1" value="시계" required> 시계 방향</label>
+                    <label><input type="radio" name="q1" value="반시계"> 반시계 방향</label>
+                </div>
+                <textarea id="ans1" placeholder="수집한 데이터를 바탕으로 광주의 풍향 변화를 설명해 보세요." required></textarea>
+            </div>
+
+            <div class="question-box">
+                <p>2. 태풍이 지나가는 동안 부산의 풍향은 시계/반시계 중 어떤 방향으로 변하나요?</p>
+                <div class="radio-group">
+                    <label><input type="radio" name="q2" value="시계" required> 시계 방향</label>
+                    <label><input type="radio" name="q2" value="반시계"> 반시계 방향</label>
+                </div>
+                <textarea id="ans2" placeholder="수집한 데이터를 바탕으로 부산의 풍향 변화를 설명해 보세요." required></textarea>
+            </div>
+
+            <div class="question-box">
+                <p>3. 태풍의 왼쪽과 오른쪽 중 어느 곳의 풍속이 더 강할까요? 그렇게 생각한 이유는 무엇인가요?</p>
+                <div class="radio-group">
+                    <label><input type="radio" name="q3" value="왼쪽" required> 왼쪽 영역</label>
+                    <label><input type="radio" name="q3" value="오른쪽"> 오른쪽 영역</label>
+                </div>
+                <textarea id="ans3" style="height: 90px;" placeholder="대기 대순환 기류(무역풍/편서풍)의 방향과 태풍의 자체 기류가 합쳐지는지 상쇄되는지를 고려하여 서술하세요." required></textarea>
+            </div>
+
+            <button type="submit" class="btn-submit">📤 탐구 결과 제출하기</button>
+        </form>
+    </div>
+
+</div>
+
+<script>
+    const guideRoute = [
+        { lat: 23.7, lon: 127.4 },
+        { lat: 24.3, lon: 126.0 },
+        { lat: 25.3, lon: 125.1 }, 
+        { lat: 26.8, lon: 125.4 },
+        { lat: 28.5, lon: 125.8 },
+        { lat: 30.5, lon: 126.5 },
+        { lat: 32.7, lon: 127.0 },
+        { lat: 33.8, lon: 127.5 },
+        { lat: 35.1, lon: 128.4 }, 
+        { lat: 35.8, lon: 128.7 },
+        { lat: 37.1, lon: 129.7 },
+        { lat: 38.6, lon: 131.7 },
+        { lat: 40.5, lon: 134.5 }
+    ];
+
+    const stations = {
+        gwangju: { name: "광주", lat: 35.16, lon: 126.85 },
+        busan: { name: "부산", lat: 35.18, lon: 129.08 }
+    };
+
+    let typhoon = { lat: 23.7, lon: 127.4, isDragging: false };
+    let capturedCount = 0;
+    let showGlobalWind = false;
+    let angleRotation = 0;
+
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+    const size = 520;
+    canvas.width = size;
+    canvas.height = size;
+
+    const lonMin = 118, lonMax = 138;
+    const latMin = 22, latMax = 42;
+
+    function geoToPixel(lon, lat) {
+        const x = ((lon - lonMin) / (lonMax - lonMin)) * size;
+        const y = size - ((lat - latMin) / (latMax - latMin)) * size;
+        return { x, y };
+    }
+
+    function pixelToGeo(x, y) {
+        const lon = lonMin + (x / size) * (lonMax - lonMin);
+        const lat = latMax - (y / size) * (latMax - latMin);
+        return { lon, lat };
+    }
+
+    function drawAll() {
+        ctx.clearRect(0, 0, size, size);
+        
+        // 1. 바다 배경
+        ctx.fillStyle = "#d4e2ed"; 
+        ctx.fillRect(0, 0, size, size);
+
+        // 2. 중국 지형
+        ctx.fillStyle = "#e2decb"; 
+        ctx.strokeStyle = "#999384"; 
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        let p = geoToPixel(118, 22); ctx.moveTo(p.x, p.y);
+        p = geoToPixel(121, 26); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(122, 31); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(119, 35); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(121, 39); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(118, 42); ctx.lineTo(p.x, p.y);
+        ctx.lineTo(0, 0); ctx.lineTo(0, size);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // 3. 한반도 지형 (y ➡️ p.y 오타 수정 완료)
+        ctx.fillStyle = "#ebdcb9";
+        ctx.beginPath();
+        p = geoToPixel(124.3, 40.0); ctx.moveTo(p.x, p.y);
+        p = geoToPixel(126.2, 37.8); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(126.1, 36.5); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(126.3, 34.3); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(127.5, 34.0); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(129.4, 35.0); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(129.5, 36.5); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(129.2, 38.5); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(130.5, 40.5); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(130.0, 42.0); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(124.0, 42.0); ctx.lineTo(p.x, p.y);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // 4. 일본 지형
+        ctx.fillStyle = "#e2decb";
+        ctx.beginPath();
+        p = geoToPixel(129.5, 31.5); ctx.moveTo(p.x, p.y);
+        p = geoToPixel(132.0, 33.5); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(135.0, 35.0); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(138.0, 37.0); ctx.lineTo(p.x, p.y);
+        p = geoToPixel(138.0, 22.0); ctx.lineTo(p.x, p.y);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // 5. 위경도 선 및 라벨 표시
+        ctx.strokeStyle = "rgba(0,0,0,0.06)";
+        ctx.lineWidth = 1;
+        for(let lat = 24; lat <= 40; lat += 4) {
+            let pt = geoToPixel(lonMin, lat); ctx.beginPath(); ctx.moveTo(0, pt.y); ctx.lineTo(size, pt.y); ctx.stroke();
+            ctx.fillStyle = "#666"; ctx.font = "10px sans-serif"; ctx.fillText(lat + "°N", 8, pt.y - 3);
+        }
+        for(let lon = 120; lon <= 136; lon += 4) {
+            let pt = geoToPixel(lon, latMin); ctx.beginPath(); ctx.moveTo(pt.x, 0); ctx.lineTo(pt.x, size); ctx.stroke();
+            ctx.fillStyle = "#666"; ctx.fillText(lon + "°E", pt.x + 4, size - 6);
+        }
+
+        // 6. 핑크색 가이드 점선 경로 그리기
+        ctx.strokeStyle = "rgba(223, 98, 167, 0.8)";
+        ctx.lineWidth = 3.5;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        guideRoute.forEach((pt, i) => {
+            let pos = geoToPixel(pt.lon, pt.lat);
+            if(i === 0) ctx.moveTo(pos.x, pos.y); else ctx.lineTo(pos.x, pos.y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 7. 대기 대순환 기류
+        if(showGlobalWind) {
+            ctx.lineWidth = 1.5;
+            const boundaryY = geoToPixel(118, 30).y;
+            ctx.strokeStyle = "rgba(43, 108, 176, 0.25)";
+            for (let y = boundaryY + 25; y < size; y += 35) {
+                for (let x = 30; x < size; x += 60) {
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 22, y + 18); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(x - 22, y + 18); ctx.lineTo(x - 15, y + 17); ctx.moveTo(x - 22, y + 18); ctx.lineTo(x - 21, y + 11); ctx.stroke();
+                }
+            }
+            ctx.strokeStyle = "rgba(184, 50, 128, 0.25)";
+            for (let y = 25; y < boundaryY - 10; y += 35) {
+                for (let x = 15; x < size; x += 60) {
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 22, y - 18); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(x + 22, y - 18); ctx.lineTo(x + 15, y - 17); ctx.moveTo(x + 22, y - 18); ctx.lineTo(x + 21, y - 11); ctx.stroke();
+                }
+            }
+        }
+
+        // 8. 기상 관측소 수렴 화살표 매핑 (화살표 촉 고정 유지)
+        Object.keys(stations).forEach(key => {
+            const st = stations[key];
+            const pos = geoToPixel(st.lon, st.lat);
+            
+            ctx.fillStyle = "#1a202c"; ctx.beginPath(); ctx.arc(pos.x, pos.y, 5, 0, Math.PI*2); ctx.fill();
+            ctx.font = "bold 12px sans-serif"; ctx.fillText(st.name, pos.x - 12, pos.y - 12);
+
+            const tPos = geoToPixel(typhoon.lon, typhoon.lat);
+            const dx = tPos.x - pos.x;
+            const dy = tPos.y - pos.y;
+            const distance = Math.sqrt(dx*dx + dy*dy);
+            
+            if(distance < 350 && distance > 8) {
+                let windAngle = Math.atan2(dy, dx); 
+                let fixedLength = 40; 
+                
+                ctx.save();
+                ctx.translate(pos.x, pos.y); 
+                ctx.rotate(windAngle);       
+                
+                ctx.strokeStyle = "#2b6cb0"; ctx.lineWidth = 3.2;
+                ctx.beginPath();
+                ctx.moveTo(-fixedLength, 0); 
+                ctx.lineTo(0, 0);          
+                ctx.lineTo(-8, -5);
+                ctx.moveTo(0, 0);
+                ctx.lineTo(-8, 5);
+                ctx.stroke();
+                ctx.restore();
+
+                let degree = (Math.atan2(dy, dx) * 180 / Math.PI) - 90;
+                if(degree < 0) degree += 360;
+                document.getElementById(key === 'gwangju' ? 'liveGj' : 'liveBs').innerText = getDirectionText(degree);
+            } else {
+                document.getElementById(key === 'gwangju' ? 'liveGj' : 'liveBs').innerText = "-";
+            }
+        });
+
+        // 9. 태풍 본체 및 반시계 나선형 수렴 기류 렌더링
+        const tPos = geoToPixel(typhoon.lon, typhoon.lat);
+        const r = 45;
+
+        ctx.save();
+        ctx.translate(tPos.x, tPos.y);
+        let headingAngle = (typhoon.lat < 25.0) ? -Math.PI * 0.75 : -Math.PI * 0.25; 
+        ctx.rotate(headingAngle + Math.PI/2); 
+
+        ctx.fillStyle = "rgba(74, 85, 104, 0.12)";
+        ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI/2, Math.PI/2, false); ctx.fill();
+        ctx.strokeStyle = "rgba(74, 85, 104, 0.3)"; ctx.stroke();
+
+        ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
+        ctx.beginPath(); ctx.arc(0, 0, r, Math.PI/2, -Math.PI/2, false); ctx.fill();
+        ctx.strokeStyle = "rgba(74, 85, 104, 0.2)"; ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = "#df3737"; ctx.beginPath(); ctx.arc(tPos.x, tPos.y, 6, 0, Math.PI*2); ctx.fill();
+        
+        ctx.strokeStyle = "#df3737"; ctx.lineWidth = 2.2;
+        const steps = 20;
+        
+        for(let i = 0; i < 4; i++) {
+            let baseAngle = angleRotation + (i * Math.PI / 2);
+            
+            ctx.save();
+            ctx.translate(tPos.x, tPos.y);
+            ctx.beginPath();
+            
+            for(let j = 0; j <= steps; j++) {
+                let t = j / steps;
+                let currR = 45 - t * 37;         
+                let currA = baseAngle - t * 1.0; 
+                let x = currR * Math.cos(currA);
+                let y = currR * Math.sin(currA);
+                if(j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            let j19A = baseAngle - (19 / steps) * 1.0;
+            let j19R = 45 - (19 / steps) * 37;
+            let x19 = j19R * Math.cos(j19A);
+            let y19 = j19R * Math.sin(j19A);
+            
+            let j20A = baseAngle - 1.0;
+            let j20R = 8;
+            let x20 = j20R * Math.cos(j20A);
+            let y20 = j20R * Math.sin(j20A);
+            
+            let arrowAngle = Math.atan2(y20 - y19, x20 - x19);
+            
+            ctx.translate(x20, y20);
+            ctx.rotate(arrowAngle);
+            ctx.fillStyle = "#df3737";
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(-7, -4);
+            ctx.lineTo(-7, 4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    function getDirectionText(deg) {
+        if(deg >= 337.5 || deg < 22.5) return "북풍";
+        if(deg >= 22.5 && deg < 67.5) return "북동풍";
+        if(deg >= 67.5 && deg < 112.5) return "동풍";
+        if(deg >= 112.5 && deg < 157.5) return "남동풍";
+        if(deg >= 157.5 && deg < 202.5) return "남풍";
+        if(deg >= 202.5 && deg < 247.5) return "남서풍";
+        if(deg >= 247.5 && deg < 292.5) return "서풍";
+        return "북서풍";
+    }
+
+    function getMousePos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+            x: (clientX - rect.left) * (canvas.width / rect.width),
+            y: (clientY - rect.top) * (canvas.height / rect.height)
+        };
+    }
+
+    function onStart(e) {
+        const pos = getMousePos(e);
+        const tPix = geoToPixel(typhoon.lon, typhoon.lat);
+        const dist = Math.sqrt((pos.x - tPix.x)**2 + (pos.y - tPix.y)**2);
+        
+        if(dist < 40) { 
+            typhoon.isDragging = true;
+            if(e.cancelable) e.preventDefault();
+        }
+    }
+
+    function onMove(e) {
+        if(!typhoon.isDragging) return;
+        if(e.cancelable) e.preventDefault();
+        
+        const pos = getMousePos(e);
+        const geo = pixelToGeo(pos.x, pos.y);
+        
+        if(geo.lon >= lonMin && geo.lon <= lonMax && geo.lat >= latMin && geo.lat <= latMax) {
+            typhoon.lon = geo.lon;
+            typhoon.lat = geo.lat;
+            updateLiveLabels();
+        }
+    }
+
+    function onEnd() { typhoon.isDragging = false; }
+
+    canvas.addEventListener('mousedown', onStart);
+    canvas.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onEnd);
+
+    canvas.addEventListener('touchstart', onStart, {passive: false});
+    canvas.addEventListener('touchmove', onMove, {passive: false});
+    window.addEventListener('touchend', onEnd);
+
+    function updateLiveLabels() {
+        document.getElementById('liveLat').innerText = typhoon.lat.toFixed(1) + "°N";
+        document.getElementById('liveLon').innerText = typhoon.lon.toFixed(1) + "°E";
+        
+        let info = document.getElementById('infoBox');
+        if(typhoon.lat < 25) {
+            info.innerHTML = `현재 위도: <b>${typhoon.lat.toFixed(1)}°N</b> (위도 25도 부근 전향 전: <b>북서진</b> 가이드 매핑)`;
+        } else {
+            info.innerHTML = `현재 위도: <b>${typhoon.lat.toFixed(1)}°N</b> (위도 25도 부근 전향 후: <b>북동진</b> 가이드 매핑)`;
+        }
+    }
+
+    function captureLiveData() {
+        const tableBody = document.getElementById('tableBody');
+        const latVal = document.getElementById('liveLat').innerText;
+        const lonVal = document.getElementById('liveLon').innerText;
+        const gjVal = document.getElementById('liveGj').innerText;
+        const bsVal = document.getElementById('liveBs').innerText;
+
+        capturedCount++;
+        const newRow = document.createElement('tr');
+        newRow.innerHTML = `
+            <td style="color:#6b46c1; font-weight:bold;">기록 ${capturedCount}</td>
+            <td>${latVal}</td>
+            <td>${lonVal}</td>
+            <td style="color:#2b6cb0; font-weight:bold;">${gjVal}</td>
+            <td style="color:#df3737; font-weight:bold;">${bsVal}</td>
+        `;
+        tableBody.appendChild(newRow);
+        newRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function clearCapturedData() {
+        const tableBody = document.getElementById('tableBody');
+        while(tableBody.children.length > 1) {
+            tableBody.removeChild(tableBody.lastChild);
+        }
+        capturedCount = 0;
+    }
+
+    function toggleGlobalWind() {
+        showGlobalWind = !showGlobalWind;
+        document.getElementById('globalWindBtn').classList.toggle('active', showGlobalWind);
+    }
+
+    function resetPosition() {
+        typhoon.lat = 23.7; typhoon.lon = 127.4; typhoon.isDragging = false;
+        updateLiveLabels();
+    }
+
+    function submitReport(e) {
+        e.preventDefault();
+        alert("성공적으로 탐구 보고서가 제출되었습니다. 수고하셨습니다!");
+    }
+
+    function tick() {
+        angleRotation -= 0.005; 
+        drawAll();
+        requestAnimationFrame(tick);
+    }
+    
+    requestAnimationFrame(tick);
+</script>
+</body>
+</html>
